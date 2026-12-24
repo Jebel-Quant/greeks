@@ -325,6 +325,60 @@ def test_allows_negative_rate(fn):
     fn(S=S, K=K, T=T, r=-0.01, sigma=sigma)
 
 
+@pytest.mark.parametrize("fn", ALL_FUNCS)
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"S": True},
+        {"K": True},
+        {"T": True},
+        {"r": True},
+        {"sigma": True},
+    ],
+)
+def test_rejects_boolean_params(fn, override):
+    """Booleans are rejected even though bool subclasses int."""
+    params = {"S": S, "K": K, "T": T, "r": r, "sigma": sigma}
+    params.update(override)
+    with pytest.raises(ValueError, match="must be a number"):
+        fn(**params)
+
+
+@pytest.mark.parametrize("fn", ALL_FUNCS)
+@pytest.mark.parametrize(
+    "params",
+    [
+        # sigma**2 overflows for a finite-but-huge volatility.
+        {"S": S, "K": K, "T": T, "r": r, "sigma": 1e200},
+        # sigma * sqrt(T) underflows to zero, so d1 divides by zero.
+        {"S": S, "K": K, "T": 1e-300, "r": r, "sigma": 1e-300},
+        # Finite inputs whose formula yields NaN instead of a number.
+        {"S": 1e10, "K": 1e-300, "T": 1e300, "r": -1e100, "sigma": 1e-300},
+    ],
+)
+def test_rejects_out_of_range_arithmetic(fn, params):
+    """Finite inputs whose arithmetic overflows or returns NaN raise ValueError."""
+    with pytest.raises(ValueError, match="do not produce a finite"):
+        fn(**params)
+
+
+@pytest.mark.parametrize("fn", [price, theta, rho])
+def test_rejects_overflowing_discount_factor(fn):
+    """exp(-r * T) overflows for a finite negative rate over a long horizon."""
+    with pytest.raises(ValueError, match="do not produce a finite"):
+        fn(S=100.0, K=100.0, T=10.0, r=-100.0, sigma=0.2)
+
+
+@pytest.mark.parametrize("fn", ALL_FUNCS)
+def test_range_error_names_all_inputs(fn):
+    """An out-of-range calculation names every market parameter in the error."""
+    with pytest.raises(ValueError, match="market parameters") as excinfo:
+        fn(S=100.0, K=100.0, T=1.0, r=0.05, sigma=1e200)
+    message = str(excinfo.value)
+    for name in ("S=", "K=", "T=", "r=", "sigma="):
+        assert name in message
+
+
 # The functions that take an option type; gamma and vega are the same for both.
 TYPED_FUNCS = [price, delta, theta, rho]
 
