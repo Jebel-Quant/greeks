@@ -25,7 +25,7 @@ Or, to pin a release:
 pip install git+https://github.com/Jebel-Quant/greeks.git@v0.1.1
 ```
 
-Requires Python 3.11+.
+Requires Python 3.12+.
 
 ## Usage
 
